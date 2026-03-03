@@ -32,7 +32,7 @@ function LandingPage() {
           </Link>
         </div>
 
-        <div className="card shadow-sm border-0 rounded-4 bg-white mx-auto fade-in mt-4" style={{ maxWidth: "350px" }}>
+        {/* <div className="card shadow-sm border-0 rounded-4 bg-white mx-auto fade-in mt-4" style={{ maxWidth: "350px" }}>
           <div className="card-body p-4 text-center">
             <h5 className="fw-bold mb-1">Mobile Check-in</h5>
             <p className="text-secondary mb-2 small">Scan or visit the URL below with your phone</p>
@@ -45,7 +45,7 @@ function LandingPage() {
               <QRCodeSVG value={checkinUrl} size={160} level={"H"} />
             </div>
           </div>
-        </div>
+        </div> */}
 
       </div>
     </div>
@@ -62,6 +62,7 @@ function SelfCheckin() {
   const [idNumber, setIdNumber] = useState("");
   const [personToMeet, setPersonToMeet] = useState("");
   const [purpose, setPurpose] = useState("");
+  const [idDocument, setIdDocument] = useState(null);
 
   const [message, setMessage] = useState({ text: "", type: "" });
   const [loading, setLoading] = useState(false);
@@ -86,14 +87,20 @@ function SelfCheckin() {
     }
 
     setLoading(true);
+    const formData = new FormData();
+    formData.append("full_name", fullName);
+    formData.append("phone", phone);
+    formData.append("email", visitorEmail);
+    formData.append("id_number", idNumber);
+    formData.append("person_to_meet", personToMeet);
+    formData.append("purpose", purpose);
+    if (idDocument) {
+      formData.append("id_document", idDocument);
+    }
+
     try {
-      await axios.post(`${API}/public/add-visitor`, {
-        full_name: fullName,
-        phone,
-        email: visitorEmail,
-        id_number: idNumber,
-        person_to_meet: personToMeet,
-        purpose
+      await axios.post(`${API}/public/add-visitor`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
       });
       setMessage({ text: "Check-in successful! Welcome to the building.", type: "success" });
       setTimeout(() => {
@@ -151,6 +158,16 @@ function SelfCheckin() {
             <div className="mb-4">
               <label className="form-label fw-semibold">Purpose of Visit *</label>
               <textarea className="form-control form-control-lg bg-light" rows="2" value={purpose} onChange={(e) => setPurpose(e.target.value)} required></textarea>
+            </div>
+
+            <div className="mb-4">
+              <label className="form-label fw-semibold">ID Document (Image or PDF)</label>
+              <input
+                type="file"
+                className="form-control form-control-lg bg-light"
+                accept="image/*,.pdf"
+                onChange={(e) => setIdDocument(e.target.files[0])}
+              />
             </div>
 
             <button type="submit" className="btn btn-primary btn-lg w-100 rounded-pill fw-bold" disabled={loading}>
@@ -268,6 +285,12 @@ function AdminLayout({ children, onLogout }) {
               className={`btn w-100 text-start px-3 py-2 rounded-3 ${currentPath === "/admin/add" ? "btn-primary" : "btn-outline-secondary border-0 text-white"}`}
             >
               + Manual Add
+            </Link>
+            <Link
+              to="/admin/qr-generator"
+              className={`btn w-100 text-start px-3 py-2 rounded-3 ${currentPath === "/admin/qr-generator" ? "btn-primary" : "btn-outline-secondary border-0 text-white"}`}
+            >
+              <i className="bi bi-qr-code me-2"></i> QR Generator
             </Link>
           </div>
         </div>
@@ -428,6 +451,13 @@ function AdminVisitors({ visitors, fetchVisitors }) {
                   <td className="py-3 px-4">
                     <div><span className="text-muted small">Host: </span>{visitor.person_to_meet}</div>
                     <div className="text-truncate" style={{ maxWidth: '150px' }} title={visitor.purpose}><span className="text-muted small">Purpose: </span>{visitor.purpose}</div>
+                    {visitor.id_document && (
+                      <div className="mt-1">
+                        <a href={`${API}/uploads/visiter-doc/${visitor.id_document}`} target="_blank" rel="noreferrer" className="badge bg-info bg-opacity-10 text-info text-decoration-none">
+                          <i className="bi bi-file-earmark-text me-1"></i> View ID
+                        </a>
+                      </div>
+                    )}
                   </td>
                   <td className="py-3 px-4">
                     <div className="small text-dark">In: {new Date(visitor.checkin_time).toLocaleString()}</div>
@@ -467,18 +497,32 @@ function AdminAddManual({ fetchVisitors }) {
   const [idNumber, setIdNumber] = useState("");
   const [personToMeet, setPersonToMeet] = useState("");
   const [purpose, setPurpose] = useState("");
+  const [idDocument, setIdDocument] = useState(null);
 
   const [message, setMessage] = useState({ text: "", type: "" });
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const token = localStorage.getItem("token");
+    const formData = new FormData();
+    formData.append("full_name", fullName);
+    formData.append("phone", phone);
+    formData.append("email", visitorEmail);
+    formData.append("id_number", idNumber);
+    formData.append("person_to_meet", personToMeet);
+    formData.append("purpose", purpose);
+    if (idDocument) {
+      formData.append("id_document", idDocument);
+    }
+
     try {
-      const token = localStorage.getItem("token");
-      await axios.post(`${API}/add-visitor`,
-        { full_name: fullName, phone, email: visitorEmail, id_number: idNumber, person_to_meet: personToMeet, purpose },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await axios.post(`${API}/add-visitor`, formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "multipart/form-data"
+        }
+      });
       fetchVisitors();
 
       // Clear the form fields upon success
@@ -488,6 +532,7 @@ function AdminAddManual({ fetchVisitors }) {
       setIdNumber("");
       setPersonToMeet("");
       setPurpose("");
+      setIdDocument(null);
 
       setMessage({ text: "Visitor added successfully.", type: "success" });
       setTimeout(() => {
@@ -538,8 +583,79 @@ function AdminAddManual({ fetchVisitors }) {
                 <input type="text" className="form-control bg-light border-0 px-3 py-2" value={purpose} onChange={(e) => setPurpose(e.target.value)} required />
               </div>
             </div>
+            <div className="mb-4">
+              <label className="form-label text-muted small fw-bold">ID Document (Image or PDF)</label>
+              <input
+                type="file"
+                className="form-control bg-light border-0 px-3 py-2 w-100"
+                accept="image/*,.pdf"
+                onChange={(e) => setIdDocument(e.target.files[0])}
+              />
+            </div>
             <button type="submit" className="btn btn-primary rounded-pill px-4 py-2 fw-semibold">Register Visitor</button>
           </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminQRGenerator() {
+  const [url, setUrl] = useState("");
+  const qrRef = React.useRef();
+
+  const downloadQR = () => {
+    const svg = qrRef.current.querySelector("svg");
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+      const pngFile = canvas.toDataURL("image/png");
+      const downloadLink = document.createElement("a");
+      downloadLink.download = "qr-code.png";
+      downloadLink.href = `${pngFile}`;
+      downloadLink.click();
+    };
+    img.src = `data:image/svg+xml;base64,${btoa(svgData)}`;
+  };
+
+  return (
+    <div className="fade-in max-w-lg">
+      <div className="mb-5">
+        <h2 className="fw-bold text-dark mb-0">QR Code Generator</h2>
+        <p className="text-secondary">Generate and download QR codes for any URL</p>
+      </div>
+
+      <div className="card shadow-sm border-0 rounded-4 bg-white" style={{ maxWidth: "500px" }}>
+        <div className="card-body p-5">
+          <div className="mb-4">
+            <label className="form-label text-muted small fw-bold">Enter Link / URL</label>
+            <input
+              type="text"
+              className="form-control bg-light border-0 px-3 py-3 rounded-3"
+              placeholder="https://example.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </div>
+
+          {url && (
+            <div className="text-center mt-4 p-4 bg-light rounded-4 border">
+              <div ref={qrRef} className="d-inline-block p-3 bg-white rounded-3 shadow-sm border mb-3">
+                <QRCodeSVG value={url} size={200} level={"H"} includeMargin={true} />
+              </div>
+              <p className="small text-secondary mb-3 word-break">{url}</p>
+              <button onClick={downloadQR} className="btn btn-primary rounded-pill px-4 py-2 fw-semibold">
+                <i className="bi bi-download me-2"></i> Download PNG
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -595,6 +711,7 @@ function App() {
         <Route path="/admin" element={token ? <AdminLayout onLogout={handleLogout}><AdminDashboard visitors={visitors} /></AdminLayout> : <Navigate to="/admin/login" replace />} />
         <Route path="/admin/visitors" element={token ? <AdminLayout onLogout={handleLogout}><AdminVisitors visitors={visitors} fetchVisitors={fetchVisitors} /></AdminLayout> : <Navigate to="/admin/login" replace />} />
         <Route path="/admin/add" element={token ? <AdminLayout onLogout={handleLogout}><AdminAddManual fetchVisitors={fetchVisitors} /></AdminLayout> : <Navigate to="/admin/login" replace />} />
+        <Route path="/admin/qr-generator" element={token ? <AdminLayout onLogout={handleLogout}><AdminQRGenerator /></AdminLayout> : <Navigate to="/admin/login" replace />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -3,6 +3,9 @@ const cors = require("cors");
 const bcrypt = require("bcrypt");
 const db = require("./config/db");
 const jwt = require("jsonwebtoken");
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
 
 const app = express();
 
@@ -12,6 +15,23 @@ const SECRET_KEY = "mysecretkey123vsm";
 // ================= MIDDLEWARE =================
 app.use(cors());
 app.use(express.json());
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// ================= MULTER CONFIG =================
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = "uploads/visiter-doc";
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ storage: storage });
 
 // ================= TEST ROUTE =================
 app.get("/", (req, res) => {
@@ -112,7 +132,7 @@ app.post("/login", (req, res) => {
 // ==================================================
 // ================= ADD VISITOR (ADMIN) =================
 // ==================================================
-app.post("/add-visitor", authenticateToken, (req, res) => {
+app.post("/add-visitor", authenticateToken, upload.single("id_document"), (req, res) => {
   const {
     full_name,
     phone,
@@ -122,15 +142,17 @@ app.post("/add-visitor", authenticateToken, (req, res) => {
     purpose
   } = req.body;
 
+  const id_document = req.file ? req.file.filename : null;
+
   const sql = `
     INSERT INTO visitors 
-    (full_name, phone, email, id_number, person_to_meet, purpose, checkin_time) 
-    VALUES (?, ?, ?, ?, ?, ?, NOW())
+    (full_name, phone, email, id_number, person_to_meet, purpose, id_document, checkin_time) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
   `;
 
   db.query(
     sql,
-    [full_name, phone, email, id_number, person_to_meet, purpose],
+    [full_name, phone, email, id_number, person_to_meet, purpose, id_document],
     (err) => {
       if (err) {
         console.log(err);
@@ -146,7 +168,7 @@ app.post("/add-visitor", authenticateToken, (req, res) => {
 // ==================================================
 // ================= ADD VISITOR (PUBLIC) =================
 // ==================================================
-app.post("/public/add-visitor", (req, res) => {
+app.post("/public/add-visitor", upload.single("id_document"), (req, res) => {
   const {
     full_name,
     phone,
@@ -156,15 +178,17 @@ app.post("/public/add-visitor", (req, res) => {
     purpose
   } = req.body;
 
+  const id_document = req.file ? req.file.filename : null;
+
   const sql = `
     INSERT INTO visitors 
-    (full_name, phone, email, id_number, person_to_meet, purpose, checkin_time) 
-    VALUES (?, ?, ?, ?, ?, ?, NOW())
+    (full_name, phone, email, id_number, person_to_meet, purpose, id_document, checkin_time) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
   `;
 
   db.query(
     sql,
-    [full_name, phone, email, id_number, person_to_meet, purpose],
+    [full_name, phone, email, id_number, person_to_meet, purpose, id_document],
     (err) => {
       if (err) {
         console.log(err);
@@ -270,4 +294,21 @@ app.get("/dashboard", authenticateToken, (req, res) => {
 // ==================================================
 app.listen(5000, "0.0.0.0", () => {
   console.log("Server running on port 5000 and accepting external connections");
+
+  // Check if id_document column exists
+  db.query("SHOW COLUMNS FROM visitors LIKE 'id_document'", (err, results) => {
+    if (err) {
+      console.log("Error checking database schema:", err.message);
+      return;
+    }
+    if (results.length === 0) {
+      db.query("ALTER TABLE visitors ADD COLUMN id_document VARCHAR(255) AFTER purpose", (err) => {
+        if (err) {
+          console.log("Error adding id_document column:", err.message);
+        } else {
+          console.log("Successfully added id_document column to visitors table");
+        }
+      });
+    }
+  });
 });
