@@ -7,7 +7,7 @@ import "bootstrap/dist/js/bootstrap.bundle.min.js";
 import "./App.css";
 
 // Use the current hostname so devices on the local network can connect to the API
-const API = `http://${window.location.hostname}:5000`;
+const API = `https://nkvd7xx6-5000.inc1.devtunnels.ms`;
 
 // ==========================================
 // ================= LANDING ================
